@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سامانه پیشرفته GIS و پایش متمرکز</title>
+
+    <!-- فونت وزین وزیرمتن و آیکون‌های FontAwesome -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- کتابخانه‌های Leaflet و Leaflet Draw CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+
+    <!-- Cesium (نقشه سه‌بعدی) -->
+    <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.116/Build/Cesium/Widgets/widgets.css">
+
+    <!-- استایل اختصاصی برنامه -->
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+    <div class="app-layout" id="app-layout">
+        <!-- دکمه باز و بستن پنل اصلی -->
+        <button id="sidebar-toggle" class="sidebar-toggle-btn" title="مدیریت پنل">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+
+        <!-- Sidebar آکاردئونی اصلی -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fa-solid fa-earth-americas text-accent"></i> سامانه جامع GIS و پایش</h2>
+            </div>
+
+            <div class="sidebar-content">
+
+                <!-- سوئیچ حالت نمایش نقشه: دو بعدی / همزمان / سه بعدی -->
+                <div class="view-mode-selector">
+                    <button id="btn-mode-2d" class="view-btn" title="فقط نقشه دو بعدی"><i class="fa-solid fa-map"></i> ۲بعدی</button>
+                    <button id="btn-mode-split" class="view-btn active" title="نمایش همزمان و همگام"><i class="fa-solid fa-table-columns"></i> همزمان</button>
+                    <button id="btn-mode-3d" class="view-btn" title="فقط نقشه سه بعدی"><i class="fa-solid fa-cube"></i> ۳بعدی</button>
+                </div>
+
+                <!-- ۱. مسیریابی و جستجو -->
+                <div class="accordion-item active">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-route"></i> ۱. مسیریابی و جستجوی مکان</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <div class="form-group">
+                            <label>جستجوی موقعیت / مکان:</label>
+                            <div class="input-with-btn">
+                                <input type="text" id="geo-search-input" class="input-style" placeholder="نام شهر، خیابان یا مکان..." />
+                                <button id="geo-search-btn" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i></button>
+                            </div>
+                        </div>
+                        <div class="button-group">
+                            <button id="btn-set-start" class="btn btn-success"><i class="fa-solid fa-location-dot"></i> تعیین مبدأ روی نقشه</button>
+                            <button id="btn-set-end" class="btn btn-warning"><i class="fa-solid fa-flag-checkered"></i> تعیین مقصد روی نقشه</button>
+                        </div>
+                        <button id="btn-clear-route" class="btn btn-danger btn-full" style="margin-top: 5px;"><i class="fa-solid fa-trash"></i> پاک‌سازی مسیر</button>
+                        <div id="route-info" class="info-box" style="margin-top:10px;">
+                            اطلاعات مسافت و زمان مسیر در این بخش نمایش داده می‌شود.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ۲. مدیریت لایه‌ها و نقشه‌های پایه -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-layer-group"></i> ۲. لایه‌های نقشه و داده‌ها</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <div class="form-group">
+                            <label>انتخاب نقشه پایه (Base Map) - اعمال روی هر دو نقشه:</label>
+                            <select id="select-base-map-sidebar" class="input-style">
+                                <option value="osm">OpenStreetMap</option>
+                                <option value="google-sat" selected>Google Satellite</option>
+                                <option value="google-hybrid">Google Hybrid</option>
+                                <option value="dark">CartoDB Dark</option>
+                                <option value="esri-sat">Esri World Imagery</option>
+                            </select>
+                        </div>
+                        <hr class="divider">
+                        <label class="form-label-title">لایه‌های حمایتی و پوششی:</label>
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="chk-layer-borders">
+                            <span>مرزهای بین‌المللی و تقسیمات کشوری</span>
+                        </label>
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="chk-layer-places">
+                            <span>اسامی مکان‌ها و خیابان‌ها</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ۳. ترافیک واقعی‌زمان (Real-time Traffic) -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-car"></i> ۳. ترافیک واقعی‌زمان</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="chk-traffic-google">
+                            <span>ترافیک زنده گوگل (Google Traffic)</span>
+                        </label>
+                        <label class="layer-checkbox" style="margin-top: 8px;">
+                            <input type="checkbox" id="chk-traffic-tomtom">
+                            <span>ترافیک زنده TomTom Flow</span>
+                        </label>
+                        <div id="traffic-info-box" class="info-box" style="margin-top: 10px;">
+                            برای فعال‌سازی ترافیک TomTom نیاز به کلید API معتبر در بخش «تنظیمات» دارید.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ۴. هواشناسی، اقلیم و رادار -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-cloud-sun-rain"></i> ۴. هواشناسی و پایش اقلیم</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="chk-weather-pin-mode">
+                            <span>فعال‌سازی کلیک هواشناسی روی نقشه</span>
+                        </label>
+                        <p class="section-desc" style="margin-top:6px;">با فعال بودن این گزینه، با کلیک روی هر نقطه از نقشه (۲بعدی یا ۳بعدی)، وضعیت جوی لحظه‌ای، پیش‌بینی ۷ روزه و وضعیت دریا/امواج آن نقطه نمایش داده می‌شود.</p>
+
+                        <hr class="divider">
+                        <label class="form-label-title">نقشه‌های ویژه هواشناسی (نیازمند کلید OpenWeatherMap):</label>
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="chk-weather-radar">
+                            <span>رادار بارش زنده (RainViewer)</span>
+                        </label>
+                        <label class="layer-checkbox" style="margin-top:8px;">
+                            <input type="checkbox" id="chk-weather-clouds">
+                            <span>پوشش ابر (Clouds)</span>
+                        </label>
+                        <label class="layer-checkbox" style="margin-top:8px;">
+                            <input type="checkbox" id="chk-weather-temp">
+                            <span>نقشه دمایی (Temperature)</span>
+                        </label>
+                        <label class="layer-checkbox" style="margin-top:8px;">
+                            <input type="checkbox" id="chk-weather-precip">
+                            <span>نقشه بارش (Precipitation)</span>
+                        </label>
+                        <label class="layer-checkbox" style="margin-top:8px;">
+                            <input type="checkbox" id="chk-weather-wind">
+                            <span>نقشه باد (Wind Speed)</span>
+                        </label>
+                        <label class="layer-checkbox" style="margin-top:8px;">
+                            <input type="checkbox" id="chk-weather-pressure">
+                            <span>نقشه فشار هوا (Pressure)</span>
+                        </label>
+
+                        <div id="weather-info-box" class="info-box" style="margin-top: 10px;">
+                            جهت مشاهده اطلاعات کامل هواشناسی، تیک «فعال‌سازی کلیک هواشناسی» را بزنید و روی نقطه مورد نظر در نقشه کلیک کنید.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ۵. زلزله و بلایای طبیعی -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-volcano"></i> ۵. زلزله و بلایای طبیعی</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="chk-disaster-earthquakes">
+                            <span>زلزله‌های زنده جهان (USGS 24h)</span>
+                        </label>
+                        <div class="form-group" style="margin-top: 8px;">
+                            <label>فیلتر حداقل بزرگی (ریشتر):</label>
+                            <select id="select-eq-mag" class="input-style">
+                                <option value="all">همه زلزله‌ها</option>
+                                <option value="2.5">بزرگتر از ۲.۵ ریشتر</option>
+                                <option value="4.5">بزرگتر از ۴.۵ (شدید)</option>
+                                <option value="6.0">بزرگتر از ۶.۰ (بسیار شدید)</option>
+                            </select>
+                        </div>
+                        <div id="disaster-info-box" class="info-box" style="margin-top: 10px;">
+                            تعداد زلزله‌های بارگذاری شده: <b id="eq-count">۰</b>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ۶. ابزارهای تحلیل spatial و اندازه‌گیری -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-ruler-combined"></i> ۶. اندازه‌گیری و ترسیم</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <p class="section-desc">از ابزارهای شناور روی نقشه یا دکمه‌های زیر جهت سنجش استفاده کنید:</p>
+                        <div class="button-group">
+                            <button id="btn-draw-polyline" class="btn"><i class="fa-solid fa-draw-polygon"></i> ترسیم خط / خطوط</button>
+                            <button id="btn-draw-polygon" class="btn"><i class="fa-solid fa-vector-square"></i> ترسیم چندضلعی</button>
+                        </div>
+                        <button id="btn-elevation-profile" class="btn btn-cyan btn-full" style="margin-top: 5px;"><i class="fa-solid fa-chart-area"></i> پروفایل ارتفاعی مسیر ترسیم‌شده</button>
+
+                        <hr class="divider">
+                        <label class="form-label-title">شعاع دیدگاه / پوشش عملیاتی:</label>
+                        <div class="form-group">
+                            <input type="number" id="input-buffer-radius" class="input-style" placeholder="شعاع بر حسب متر (مثلاً 5000)" value="5000">
+                        </div>
+                        <button id="btn-draw-buffer" class="btn btn-full"><i class="fa-solid fa-circle-dot"></i> رسم شعاع با کلیک روی نقشه</button>
+                        <div id="analysis-info-box" class="info-box" style="margin-top: 8px;"></div>
+
+                        <button id="btn-clear-drawings" class="btn btn-danger btn-full" style="margin-top: 10px;"><i class="fa-solid fa-eraser"></i> پاک‌سازی همه ترسیمات (۲بعدی و ۳بعدی)</button>
+                        <div id="measure-output" class="info-box" style="margin-top: 10px;">
+                            نتایج محاسبه مساحت و محیط در اینجا درج خواهد شد.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ۷. مدیریت فایل‌ها، GeoJSON و خروجی -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-file-import"></i> ۷. ورود / خروج داده‌ها (GeoJSON)</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <div class="form-group">
+                            <label>بارگذاری فایل GeoJSON / KML:</label>
+                            <input type="file" id="file-input-geojson" class="input-style" accept=".geojson, .json, .kml" />
+                        </div>
+                        <button id="btn-export-geojson" class="btn btn-primary btn-full"><i class="fa-solid fa-file-export"></i> دانلود ترسیمات (GeoJSON)</button>
+                    </div>
+                </div>
+
+                <!-- ۸. تنظیمات سیستم و کلیدهای API -->
+                <div class="accordion-item">
+                    <div class="accordion-header">
+                        <span><i class="fa-solid fa-sliders"></i> ۸. تنظیمات و کلیدهای API</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="accordion-content">
+                        <div class="form-group">
+                            <label>OpenWeatherMap API Key:</label>
+                            <input type="text" id="api-owm" class="input-style" placeholder="کلید اختصاصی OWM (برای نقشه‌های ویژه هواشناسی)..." />
+                        </div>
+                        <div class="form-group">
+                            <label>TomTom API Key:</label>
+                            <input type="text" id="api-tomtom" class="input-style" placeholder="کلید اختصاصی TomTom (برای ترافیک زنده)..." />
+                        </div>
+                        <div class="form-group">
+                            <label>Cesium Ion Access Token (اختیاری):</label>
+                            <input type="text" id="api-cesium-ion" class="input-style" placeholder="برای مدل زمین سه‌بعدی با کیفیت بالاتر..." />
+                        </div>
+                        <button id="btn-save-settings" class="btn btn-success btn-full"><i class="fa-solid fa-floppy-disk"></i> ذخیره تنظیمات در سیستم</button>
+                        <button id="btn-clear-settings" class="btn btn-danger btn-full" style="margin-top:6px;"><i class="fa-solid fa-trash"></i> پاک‌سازی کلیدهای ذخیره‌شده</button>
+                        <div id="settings-status" class="info-box" style="margin-top: 10px;">کلیدها به‌صورت محلی و امن در مرورگر شما ذخیره می‌شوند.</div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- ناحیه نقشه‌ها -->
+        <div class="map-viewport-container">
+
+            <div id="map-2d" class="map-pane"></div>
+            <div id="map-3d" class="map-pane"></div>
+
+            <!-- منوی شناور تغییر نقشه پایه (واحد، اثر روی هر دو نقشه) -->
+            <div class="base-map-floater">
+                <button id="btn-base-map-toggle" class="floater-btn" title="تغییر سریع نقشه پایه">
+                    <i class="fa-solid fa-layer-group"></i>
+                </button>
+                <div id="base-map-dropdown" class="floater-dropdown"></div>
+            </div>
+
+            <!-- دکمه اختصاصی چاپ و خروجی تصویر -->
+            <button id="btn-print-map" class="floater-btn print-btn-floater" title="چاپ یا خروجی نقشه">
+                <i class="fa-solid fa-print"></i>
+            </button>
+
+            <!-- نوار وضعیت مختصات متمرکز در مرکز پایین صفحه -->
+            <div class="status-bar-center" id="status-bar">
+                <div class="coord-badge">
+                    <span>DD:</span> <strong id="coord-dd">0.00000, 0.00000</strong>
+                </div>
+                <div class="coord-badge">
+                    <span>DMS:</span> <strong id="coord-dms">0°0'0"N, 0°0'0"E</strong>
+                </div>
+                <div class="coord-badge">
+                    <span>UTM:</span> <strong id="coord-utm">Z0 N | E:0 N:0</strong>
+                </div>
+            </div>
+
+            <!-- پنل پروفایل ارتفاعی -->
+            <div class="elevation-panel" id="elevation-profile-panel" style="display:none;">
+                <div class="elevation-panel-header">
+                    <span><i class="fa-solid fa-mountain-sun"></i> پروفایل ارتفاعی مسیر</span>
+                    <button id="btn-close-elevation" class="close-btn" title="بستن">&times;</button>
+                </div>
+                <div class="elevation-chart-container">
+                    <canvas id="elevationChart"></canvas>
+                </div>
+                <div class="elevation-stats-bar">
+                    <span>حداقل ارتفاع: <b id="stat-min">0</b> متر</span>
+                    <span>حداکثر ارتفاع: <b id="stat-max">0</b> متر</span>
+                    <span>مجموع صعود: <b id="stat-gain">0</b> متر</span>
+                    <span>طول مسیر: <b id="stat-length">0</b> کیلومتر</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet & Plugin Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+
+    <!-- Cesium (نقشه سه‌بعدی) -->
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.116/Build/Cesium/Cesium.js"></script>
+
+    <!-- Chart.js برای پروفایل ارتفاعی -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- اسکریپت اصلی برنامه با ساختار ماژولار -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
